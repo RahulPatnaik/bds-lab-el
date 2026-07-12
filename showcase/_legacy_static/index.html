@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DistCF-SOFA — Pipeline Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div class="scanline" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="pulse-dot" aria-hidden="true"></span>
+    <span class="brand-name">DistCF&#8209;SOFA</span>
+    <span class="brand-sub">ICU policy monitor</span>
+  </div>
+  <div class="status" id="run-status">
+    <span class="status-label">RUN</span>
+    <span class="status-val ok">COMPLETE</span>
+    <span class="status-sep">/</span>
+    <span class="status-label">COHORT</span>
+    <span class="status-val">SYNTHETIC · MINI</span>
+  </div>
+</header>
+
+<!-- HERO: the monitor -->
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">6-stage distributed pipeline · PySpark</p>
+    <h1>Counterfactual SOFA scoring &amp;<br />federated SARSA(&lambda;) on an ICU cohort.</h1>
+    <p class="lede">
+      This board reads out the last full run: SOFA organ-dysfunction scoring,
+      treatment propensity, counterfactual rollouts, and a per-ICU reinforcement
+      policy — evaluated against observed clinician behavior.
+    </p>
+    <div class="hero-cta">
+      <a class="btn" href="#stages">Trace the pipeline</a>
+      <a class="btn btn-ghost" href="#metrics">Jump to metrics</a>
+    </div>
+  </div>
+
+  <figure class="monitor" aria-label="Simulated ICU vital-sign trace">
+    <div class="monitor-head">
+      <span class="mon-tag">LIVE TRACE</span>
+      <span class="mon-tag mon-mut">lead II · sim</span>
+    </div>
+    <svg class="ecg" viewBox="0 0 600 160" preserveAspectRatio="none" aria-hidden="true">
+      <path class="ecg-grid" d="M0 40 H600 M0 80 H600 M0 120 H600" />
+      <path id="ecg-path" class="ecg-line"
+        d="M0 80 L60 80 L72 80 L78 60 L84 100 L90 20 L96 130 L102 80 L120 80 L180 80 L192 80 L198 60 L204 100 L210 20 L216 130 L222 80 L240 80 L300 80 L312 80 L318 60 L324 100 L330 20 L336 130 L342 80 L360 80 L420 80 L432 80 L438 60 L444 100 L450 20 L456 130 L462 80 L480 80 L540 80 L552 80 L558 60 L564 100 L570 20 L576 130 L582 80 L600 80" />
+    </svg>
+    <div class="vitals">
+      <div class="vital">
+        <span class="v-label">STAYS</span>
+        <span class="v-num" data-count="500">0</span>
+      </div>
+      <div class="vital">
+        <span class="v-label">PATIENT&#8209;HOURS</span>
+        <span class="v-num" data-count="55100">0</span>
+      </div>
+      <div class="vital amber">
+        <span class="v-label">SEPSIS ONSET</span>
+        <span class="v-num" data-count="85" data-suffix="%">0</span>
+      </div>
+      <div class="vital cyan">
+        <span class="v-label">π* AGREEMENT</span>
+        <span class="v-num" data-count="80" data-suffix="%">0</span>
+      </div>
+    </div>
+  </figure>
+</section>
+
+<!-- STAGES: the signal pipeline -->
+<section class="stages" id="stages">
+  <div class="section-head">
+    <span class="sec-idx">A</span>
+    <h2>The pipeline</h2>
+    <p class="sec-note">Stages hand off <strong>only via HDFS</strong> — each writes Parquet the next reads.</p>
+  </div>
+
+  <ol class="pipe">
+    <li class="node" data-io="raw / *.csv">
+      <span class="node-k">00</span>
+      <h3>Extract cohort</h3>
+      <p>Synthetic MIMIC-IV-like ICU stays, hourly vitals &amp; treatments.</p>
+    </li>
+    <li class="node green" data-io="/sofa">
+      <span class="node-k">01</span>
+      <h3>SOFA scoring</h3>
+      <p>Six organ subscores → total; flags sepsis onset at &Delta;SOFA &ge; 2.</p>
+    </li>
+    <li class="node" data-io="/propensity">
+      <span class="node-k">02</span>
+      <h3>Propensity + IPTW</h3>
+      <p>Lagged logistic models for treatment; inverse-weighted.</p>
+    </li>
+    <li class="node amber" data-io="/cf_outcomes">
+      <span class="node-k">03</span>
+      <h3>Counterfactual</h3>
+      <p>5 strategies × Monte-Carlo rollouts over a 72h horizon.</p>
+    </li>
+    <li class="node cyan" data-io="/policy/global_Q.pkl">
+      <span class="node-k">04</span>
+      <h3>Federated SARSA(&lambda;)</h3>
+      <p>Per-ICU agents trained locally, FedAvg into one Q-table.</p>
+    </li>
+    <li class="node" data-io="/results/*.csv">
+      <span class="node-k">05</span>
+      <h3>Evaluation</h3>
+      <p>π* vs. clinician: agreement, value, mortality, variance.</p>
+    </li>
+  </ol>
+</section>
+
+<!-- METRICS -->
+<section class="metrics" id="metrics">
+  <div class="section-head">
+    <span class="sec-idx">B</span>
+    <h2>Readout</h2>
+    <p class="sec-note">Eleven metrics from <code>evaluation_report.csv</code>, last run.</p>
+  </div>
+
+  <div class="grid">
+    <!-- Policy value -->
+    <article class="card span2">
+      <header class="card-h"><span class="card-t">Discounted policy value</span><span class="card-u">higher = better</span></header>
+      <div class="bars">
+        <div class="bar-row">
+          <span class="bar-lab">Observed (clinician)</span>
+          <div class="bar-track"><div class="bar-fill green" style="--w:100%"></div></div>
+          <span class="bar-val" data-count="283.5" data-dec="1">0</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-lab">π* lower bound</span>
+          <div class="bar-track"><div class="bar-fill cyan" style="--w:81%"></div></div>
+          <span class="bar-val" data-count="230.4" data-dec="1">0</span>
+        </div>
+      </div>
+    </article>
+
+    <!-- Agreement gauge -->
+    <article class="card gauge-card">
+      <header class="card-h"><span class="card-t">Action agreement</span></header>
+      <div class="gauge" style="--pct:80">
+        <span class="gauge-num" data-count="80.0" data-dec="1" data-suffix="%">0</span>
+        <span class="gauge-cap">π* matches observed</span>
+      </div>
+    </article>
+
+    <!-- Variance reduction -->
+    <article class="card">
+      <header class="card-h"><span class="card-t">Variance reduction</span><span class="card-u">CF-IS vs IS</span></header>
+      <div class="big-stat green"><span data-count="45.2" data-dec="1" data-suffix="%">0</span></div>
+      <p class="stat-sub">std[IS] 44.86 &rarr; std[CF-IS] 33.20</p>
+    </article>
+
+    <!-- Mortality -->
+    <article class="card">
+      <header class="card-h"><span class="card-t">Mortality estimate</span></header>
+      <div class="twin">
+        <div><span class="twin-n" data-count="21.4" data-dec="1" data-suffix="%">0</span><span class="twin-l">observed</span></div>
+        <div><span class="twin-n cyan" data-count="21.7" data-dec="1" data-suffix="%">0</span><span class="twin-l">π* IPTW</span></div>
+      </div>
+    </article>
+
+    <!-- AUC -->
+    <article class="card">
+      <header class="card-h"><span class="card-t">Sepsis-onset AUC</span></header>
+      <div class="big-stat amber"><span data-count="0.847" data-dec="3">0</span></div>
+      <p class="stat-sub">propensity discrimination</p>
+    </article>
+
+    <!-- Delta SOFA -->
+    <article class="card">
+      <header class="card-h"><span class="card-t">Mean &Delta;SOFA (72h)</span><span class="card-u">lower = better</span></header>
+      <div class="twin">
+        <div><span class="twin-n" data-count="-2.54" data-dec="2">0</span><span class="twin-l">observed</span></div>
+        <div><span class="twin-n green" data-count="-2.94" data-dec="2">0</span><span class="twin-l">counterfactual</span></div>
+      </div>
+    </article>
+
+    <!-- Strategy distribution -->
+    <article class="card span2">
+      <header class="card-h"><span class="card-t">Optimal strategy per stay</span><span class="card-u">n = 500</span></header>
+      <div class="strat" id="strat"></div>
+    </article>
+
+    <!-- ICU cohort -->
+    <article class="card span2">
+      <header class="card-h"><span class="card-t">Cohort by ICU</span><span class="card-u">federated partitions</span></header>
+      <div class="icu" id="icu"></div>
+    </article>
+  </div>
+</section>
+
+<footer class="foot">
+  <p>DistCF-SOFA · distributed causal-inference + RL research pipeline.
+     Numbers shown are from a synthetic-data validation run and are
+     <strong>not clinically meaningful</strong>.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

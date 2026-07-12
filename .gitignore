@@ -1,0 +1,30 @@
+# byte-compiled / cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+.ipynb_checkpoints/
+
+# virtualenv / conda artefacts
+.venv/
+venv/
+env/
+distcf_env/
+*.egg
+
+# editor / OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+
+# pipeline outputs (these live on HDFS, never commit local copies)
+/tmp/mimic_export/
+*.parquet
+*.pkl
+evaluation_report.csv
+
+# Spark + Hadoop runtime junk
+spark-warehouse/
+derby.log
+metastore_db/
+*.crc

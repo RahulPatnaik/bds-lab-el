@@ -1,0 +1,7 @@
+pyspark==3.5.0
+pyarrow==14.0.0
+pandas>=2.1,<2.3
+numpy>=1.26,<2.0
+scipy>=1.11
+scikit-learn>=1.4
+psycopg2-binary>=2.9

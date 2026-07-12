@@ -1,0 +1,36 @@
+version: '3.8'
+
+services:
+  bds-pipeline:
+    build: .
+    container_name: bds-pipeline
+    environment:
+      - HDFS_ROOT=hdfs://namenode:9000/sepsis
+    networks:
+      - docker-hadoop_default
+    volumes:
+      - ./:/app
+    depends_on:
+      - setup
+
+  setup:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: bds-setup
+    command: |
+      bash -c "
+        hdfs dfs -mkdir -p hdfs://namenode:9000/sepsis &&
+        hdfs dfs -mkdir -p hdfs://namenode:9000/sepsis/raw &&
+        hdfs dfs -mkdir -p hdfs://namenode:9000/sepsis/sofa &&
+        hdfs dfs -mkdir -p hdfs://namenode:9000/sepsis/propensity &&
+        hdfs dfs -mkdir -p hdfs://namenode:9000/sepsis/cf_outcomes &&
+        hdfs dfs -mkdir -p hdfs://namenode:9000/sepsis/policy &&
+        hdfs dfs -mkdir -p hdfs://namenode:9000/sepsis/results &&
+        hdfs dfs -chmod -R 755 hdfs://namenode:9000/sepsis &&
+        echo 'HDFS directories created'
+      "
+    networks:
+      - docker-hadoop_default
+
+networks:
+  docker-hadoop_default:
+    external: true
